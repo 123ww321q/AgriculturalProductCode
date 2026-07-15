@@ -1,0 +1,15 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    # 👇👇👇 修改后的配置 (加上 &allowPublicKeyRetrieval=true) 👇👇👇
+    url: jdbc:mysql://localhost:3306/agri_trace_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root       # ?? MySQL ???
+    password: 123456     # ?? MySQL ??
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    database-platform: org.hibernate.dialect.MySQLDialect # ?? MySQL ??

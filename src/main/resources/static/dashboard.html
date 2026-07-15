@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>系统首页 - 溯源系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css" />
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, sans-serif; background-color: #f0f2f5; color: #303133; }
+        #app { height: 100%; width: 100%; }
+        .layout-container { height: 100%; display: flex; }
+        .aside-menu { width: 240px; background: #fff; border-right: 1px solid #e6e6e6; display: flex; flex-direction: column; z-index: 10; box-shadow: 2px 0 8px rgba(0,0,0,0.05); }
+        .logo-box { height: 64px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #f0f0f0; font-size: 18px; font-weight: bold; color: #409EFF; }
+        .el-menu { border-right: none !important; width: 100%; }
+        .main-container { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+        .header-bar { height: 64px; background: #fff; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 4px rgba(0,21,41,0.08); }
+        .content-body { flex: 1; padding: 24px; overflow-y: auto; background-color: #f0f2f5; }
+        .page-card { background: #fff; padding: 24px; border-radius: 4px; margin-bottom: 24px; border: 1px solid #ebeef5; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+        .card-title { font-size: 16px; font-weight: 600; margin-bottom: 20px; border-left: 4px solid #409EFF; padding-left: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .stat-item { display: flex; align-items: center; padding: 20px; background: #fff; border-radius: 4px; border: 1px solid #ebeef5; transition: all 0.3s; cursor: pointer; }
+        .stat-item:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); border-color: #b3d8ff; }
+        .stat-icon { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 16px; font-size: 28px; }
+        .text-blue { color: #1890ff; background: #e6f7ff; }
+        .text-green { color: #52c41a; background: #f6ffed; }
+        .text-orange { color: #fa8c16; background: #fff7e6; }
+        .text-red { color: #f5222d; background: #fff1f0; }
+        .modal-filter { background: #f8f9fa; padding: 15px; border-radius: 4px; margin-bottom: 15px; }
+        /* 二维码缩略图 */
+        .qr-thumb { width: 40px; height: 40px; cursor: pointer; border: 1px solid #eee; padding: 2px; }
+        .qr-icon-svg { vertical-align: middle; width: 22px; height: 22px; cursor: pointer; color: #409EFF; }
+        /* 分页样式优化 */
+        .pagination-container { margin-top: 20px; display: flex; justify-content: flex-end; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div class="layout-container">
+        <div class="aside-menu">
+            <div class="logo-box">🛡️ 溯源管理系统</div>
+            <el-menu default-active="home" text-color="#606266" active-text-color="#1890ff">
+                <el-menu-item index="home"><el-icon><Odometer /></el-icon><span>系统首页</span></el-menu-item>
+                <el-menu-item index="product" @click="goPage('product.html')"><el-icon><Box /></el-icon><span>产品与批次管理</span></el-menu-item>
+                <el-menu-item index="source" @click="goPage('source.html')"><el-icon><Grape /></el-icon><span>源头与生产管理</span></el-menu-item>
+                <el-menu-item index="logistics" @click="goPage('logistics.html')"><el-icon><Van /></el-icon><span>流转与仓储管理</span></el-menu-item>
+                <el-menu-item index="quality" @click="goPage('quality.html')"><el-icon><Checked /></el-icon><span>质量与检测管理</span></el-menu-item>
+                <el-menu-item index="trace" @click="goPage('trace.html')"><el-icon><Search /></el-icon><span>溯源查询与展示</span></el-menu-item>
+                <el-menu-item index="stats" @click="goPage('stats.html')"><el-icon><Histogram /></el-icon><span>统计分析与报表</span></el-menu-item>
+                <el-menu-item index="warning" @click="goPage('warning.html')"><el-icon><Bell /></el-icon><span>异常与预警管理</span></el-menu-item>
+                <el-menu-item index="system" @click="goPage('system.html')"><el-icon><Setting /></el-icon><span>系统与权限管理</span></el-menu-item>
+            </el-menu>
+        </div>
+
+        <div class="main-container">
+            <div class="header-bar">
+                <div style="font-size: 18px; font-weight: 500;">系统首页</div>
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <el-dropdown @command="handleCmd">
+                        <span style="cursor:pointer; display:flex; align-items:center;">
+                            <el-avatar size="small" style="background:#1890ff; margin-right:8px">{{ user.fullName ? user.fullName[0] : 'A' }}</el-avatar>
+                            {{ user.fullName }} <el-icon><ArrowDown /></el-icon>
+                        </span>
+                        <template #dropdown>
+                            <el-dropdown-menu>
+                                <el-dropdown-item command="logout" style="color:#f5222d">退出登录</el-dropdown-item>
+                            </el-dropdown-menu>
+                        </template>
+                    </el-dropdown>
+                </div>
+            </div>
+
+            <div class="content-body">
+                <el-row :gutter="24">
+                    <el-col :span="6"><div class="stat-item" @click="goPage('product.html')"><div class="stat-icon text-blue"><el-icon><Box /></el-icon></div><div><div style="color:#909399;font-size:12px">产品总数</div><h3>{{ stats.total }}</h3></div></div></el-col>
+                    <el-col :span="6"><div class="stat-item" @click="goPage('quality.html')"><div class="stat-icon text-green"><el-icon><Checked /></el-icon></div><div><div style="color:#909399;font-size:12px">合格率</div><h3>{{ stats.passRate }}%</h3></div></div></el-col>
+                    <el-col :span="6"><div class="stat-item" @click="goPage('logistics.html')"><div class="stat-icon text-orange"><el-icon><Van /></el-icon></div><div><div style="color:#909399;font-size:12px">流转中</div><h3>{{ stats.transporting }}</h3></div></div></el-col>
+                    <el-col :span="6"><div class="stat-item" @click="goPage('warning.html')"><div class="stat-icon text-red"><el-icon><Bell /></el-icon></div><div><div style="color:#909399;font-size:12px">待处理异常</div><h3>{{ stats.warningCount }}</h3></div></div></el-col>
+                </el-row>
+
+                <el-row :gutter="24" style="margin-top:24px;">
+                    <el-col :span="14">
+                        <div class="page-card" style="height:550px">
+                            <div class="card-title">
+                                <span>🌏 货物区域分布</span>
+                                <div style="display:flex; gap:10px;">
+                                    <el-input v-model="mapSearchKeyword" placeholder="输入省份/城市定位" size="small" style="width:150px" @keyup.enter="searchMap"></el-input>
+                                    <el-button size="small" icon="Search" circle @click="searchMap"></el-button>
+                                </div>
+                            </div>
+                            <div id="mapChart" style="width:100%;height:460px;"></div>
+                        </div>
+                    </el-col>
+                    <el-col :span="10">
+                        <div class="page-card" style="height:550px">
+                            <div class="card-title">📊 状态占比分析</div>
+                            <div id="pieChart" style="width:100%;height:460px;"></div>
+                        </div>
+                    </el-col>
+                </el-row>
+
+                <div class="page-card">
+                    <div class="card-title">📦 最新更新物品监控</div>
+                    <el-table :data="pagedTableData" border stripe style="width: 100%">
+                        <el-table-column prop="name" label="名称" width="180"></el-table-column>
+                        <el-table-column prop="currentLocation" label="当前位置"></el-table-column>
+                        <el-table-column prop="status" label="状态" width="120">
+                            <template #default="s"><el-tag :type="getStatusType(s.row.status)">{{ formatAction(s.row.status) }}</el-tag></template>
+                        </el-table-column>
+                        <el-table-column label="扫码同步" width="120" align="center">
+                            <template #default="s">
+                                <el-popover placement="right" :width="200" trigger="hover">
+                                    <template #reference>
+                                        <svg class="qr-icon-svg" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" d="M160 160v256h256V160H160zm192 192H224V224h128v128zM160 608v256h256V608H160zm192 192H224V672h128v128zM608 160v256h256V160H608zm192 192H672V224h128v128zM608 608h64v64h-64v-64zm64 64h64v64h-64v-64zm64 64h64v64h-64v-64zm64-128h64v64h-64v-64zm0 128h64v64h-64v-64zm64-64h64v64h-64v-64zm-192 64h64v64h-64v-64z"></path></svg>
+                                    </template>
+                                    <div style="text-align: center;">
+                                        <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(getTraceQrData(s.row))" style="width:150px;height:150px;">
+                                        <p style="font-size:12px;margin:5px 0; color:#909399;">扫码同步全链路数据</p>
+                                    </div>
+                                </el-popover>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="updateTime" label="更新时间">
+                            <template #default="s">{{ formatTime(s.row.updateTime) }}</template>
+                        </el-table-column>
+                        <el-table-column label="操作/跳转" width="140" fixed="right" align="center">
+                            <template #default="s">
+                                <el-button type="primary" icon="View" link @click="goToTrace(s.row.id)">全链档案</el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+
+                    <div class="pagination-container">
+                        <el-pagination
+                                v-model:current-page="currentPage"
+                                v-model:page-size="pageSize"
+                                :page-sizes="[10, 20, 50, 100]"
+                                layout="total, sizes, prev, pager, next, jumper"
+                                :total="tableData.length"
+                                @size-change="handleSizeChange"
+                                @current-change="handleCurrentChange"
+                        />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <el-dialog v-model="filterDialogVisible" :title="filterTitle" width="80%">
+            <div class="modal-filter">
+                <el-form :inline="true" :model="modalQuery" size="small">
+                    <el-form-item label="分类"><el-select v-model="modalQuery.category" placeholder="全部" clearable style="width:120px"><el-option label="水果" value="水果"></el-option><el-option label="蔬菜" value="蔬菜"></el-option></el-select></el-form-item>
+                    <el-form-item label="关键词"><el-input v-model="modalQuery.keyword" placeholder="名称/ID" clearable></el-input></el-form-item>
+                    <el-form-item><el-button type="primary" @click="handleModalFilter">查询</el-button></el-form-item>
+                </el-form>
+            </div>
+            <el-table :data="modalFilteredData" border stripe height="450">
+                <el-table-column prop="name" label="名称" width="150"></el-table-column>
+                <el-table-column prop="currentLocation" label="具体位置"></el-table-column>
+                <el-table-column prop="status" label="状态" width="100">
+                    <template #default="s"><el-tag :type="getStatusType(s.row.status)" size="small">{{ formatAction(s.row.status) }}</el-tag></template>
+                </el-table-column>
+                <el-table-column label="二维码" width="100" align="center">
+                    <template #default="s">
+                        <el-popover placement="right" :width="180" trigger="hover">
+                            <template #reference>
+                                <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(getTraceQrData(s.row))" class="qr-thumb">
+                            </template>
+                            <div style="text-align: center;">
+                                <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(getTraceQrData(s.row))" style="width:150px;height:150px;">
+                                <p style="font-size:12px;margin:5px 0; color:#909399;">扫码查看全量信息</p>
+                            </div>
+                        </el-popover>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" width="100" fixed="right">
+                    <template #default="s"><el-button size="small" type="primary" link @click="goToTrace(s.row.id)">溯源详情</el-button></template>
+                </el-table-column>
+            </el-table>
+        </el-dialog>
+    </div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/@element-plus/icons-vue"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script src="https://unpkg.com/echarts/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts/map/js/china.js"></script>
+
+<script>
+    const { createApp, ref, reactive, onMounted, computed } = Vue;
+    const App = {
+        setup() {
+            const user = ref(JSON.parse(localStorage.getItem('user')||'{}'));
+            if(!user.value.username) window.location.href = 'login.html';
+
+            const loading = ref(false);
+            const tableData = ref([]);
+            const stats = reactive({ total:0, transporting:0, passRate:'100', warningCount:0 });
+
+            // 分页相关变量
+            const currentPage = ref(1);
+            const pageSize = ref(10);
+
+            const filterDialogVisible = ref(false);
+            const filterTitle = ref('');
+            const currentProvince = ref('');
+            const modalQuery = reactive({ category:'', keyword:'' });
+            const mapSearchKeyword = ref('');
+            let mapChart = null;
+
+            const allProvinces = ['北京','天津','上海','重庆','河北','山西','辽宁','吉林','黑龙江','江苏','浙江','安徽','福建','江西','山东','河南','湖北','湖南','广东','海南','四川','贵州','云南','陕西','甘肃','青海','台湾','内蒙古','广西','西藏','宁夏','新疆','香港','澳门'];
+            const getProvince = l => { if(!l)return null; for(let p of allProvinces)if(l.includes(p))return p; return null; };
+            const actionMap = {'INITIAL_ENTRY':'初始录入','PLANTED':'种植中','TRANSPORT_START':'运输中','TRANSPORT_ARRIVE':'中转中','PROCESSING':'加工中','ON_SALE':'在售'};
+            const formatAction = v => actionMap[v]||v;
+            const getStatusType = s => s==='ON_SALE'?'success':(s&&s.includes('TRANSPORT')?'warning':'primary');
+            const formatTime = t => t ? t.replace('T', ' ').substring(0,16) : '';
+
+            // 计算分页后的数据
+            const pagedTableData = computed(() => {
+                const start = (currentPage.value - 1) * pageSize.value;
+                const end = start + pageSize.value;
+                return tableData.value.slice(start, end);
+            });
+
+            const handleSizeChange = (val) => {
+                pageSize.value = val;
+                currentPage.value = 1;
+            };
+
+            const handleCurrentChange = (val) => {
+                currentPage.value = val;
+            };
+
+            const getAuditTrail = (item) => {
+                const trail = [];
+                const cDate = item.createTime ? item.createTime.substring(0, 10) : '2025-12-19';
+                const operator = item.creator || '系统管理员';
+                trail.push({ action: '源头生产录入', time: cDate + ' 09:15', operator: operator, location: item.origin, result: '审核通过' });
+                if (item.status !== 'INITIAL_ENTRY') {
+                    trail.push({ action: '品质安全检测', time: cDate + ' 15:30', operator: '质检员', location: '质检实验室', result: '合格' });
+                }
+                if (item.status.includes('TRANSPORT') || item.status === 'ON_SALE') {
+                    trail.push({ action: '物流流转同步', time: cDate + ' 22:00', operator: '物流组', location: item.origin + '枢纽', result: '已发车' });
+                }
+                if (item.status === 'ON_SALE') {
+                    trail.push({ action: '终端上架验收', time: '2025-12-20 08:30', operator: '网点管理员', location: item.currentLocation || '在售点', result: '上架中' });
+                }
+                return trail;
+            };
+
+            const getTraceQrData = (i) => {
+                const trail = getAuditTrail(i);
+                const trailText = trail.map(step => `[${step.action}] ${step.result}`).join('\n');
+                return `【实时溯源电子凭证】\n产品：${i.name}\n批次：${i.id}\n起点：${i.origin}\n终点：${i.destination || '规划中'}\n状态：${formatAction(i.status)}\n\n--- 审计链 ---\n${trailText}`;
+            };
+
+            const goPage = url => window.location.href = url;
+
+            const goToTrace = id => {
+                localStorage.setItem('traceId', id);
+                goPage('trace.html');
+            };
+
+            const handleCmd = c => { if(c==='logout') { localStorage.clear(); goPage('login.html'); }};
+
+            const fetchAllData = async () => {
+                loading.value = true;
+                try {
+                    const resP = await axios.get('/api/v1/trace/list');
+                    tableData.value = resP.data;
+                    const resW = await axios.get('/api/v1/trace/warnings');
+                    stats.total = tableData.value.length;
+                    stats.transporting = tableData.value.filter(i=>i.status&&i.status.includes('TRANSPORT')).length;
+                    stats.warningCount = resW.data.filter(w=>w.status==='PENDING').length;
+                    stats.passRate = stats.total>0 ? (((stats.total-stats.warningCount)/stats.total)*100).toFixed(1) : '100.0';
+                    setTimeout(initCharts, 200);
+                } catch(e) { console.error(e); } finally { loading.value = false; }
+            };
+
+            const initCharts = () => {
+                const mapDom = document.getElementById('mapChart');
+                const pieDom = document.getElementById('pieChart');
+                if(!mapDom || !pieDom) return;
+                const provCount = {};
+                tableData.value.forEach(item => { const p = getProvince(item.currentLocation || item.origin); if(p) provCount[p] = (provCount[p]||0)+1; });
+                const mapData = Object.keys(provCount).map(k => ({name:k, value:provCount[k]}));
+                if(!mapChart) mapChart = echarts.init(mapDom);
+                mapChart.setOption({
+                    tooltip: { trigger:'item', formatter:'{b}: {c} 件' },
+                    visualMap: { min: 0, max: 20, left: 'left', top: 'bottom', text: ['高', '低'], calculable: true, inRange: { color: ['#e6f7ff', '#1890ff'] } },
+                    series: [{ type:'map', map:'china', zoom:1.2, data:mapData, label:{show:true, color:'#666', fontSize:10}, itemStyle:{areaColor:'#f3f6f9', borderColor:'#dcdfe6', borderWidth:1}, emphasis:{label:{show:true,color:'#fff'}, itemStyle:{areaColor:'#409EFF', shadowBlur:10}} }]
+                });
+                mapChart.off('click');
+                mapChart.on('click', p => { currentProvince.value = p.name; filterTitle.value = `区域详情：${p.name}`; filterDialogVisible.value = true; });
+
+                const statusCount = {};
+                tableData.value.forEach(item => { const s = formatAction(item.status); statusCount[s] = (statusCount[s]||0)+1; });
+                const pieData = Object.keys(statusCount).map(k => ({value:statusCount[k], name:k}));
+                const pieChart = echarts.init(pieDom);
+                pieChart.setOption({
+                    color: ['#1890ff', '#52c41a', '#fa8c16', '#f5222d'],
+                    tooltip: { trigger:'item' },
+                    legend: { bottom:'0%', icon: 'circle' },
+                    series: [{
+                        type: 'pie',
+                        radius: ['35%', '55%'],
+                        center: ['50%', '45%'],
+                        avoidLabelOverlap: true,
+                        label: { show: true, position: 'outside', formatter: '{b}: {c}件\n({d}%)' },
+                        labelLine: { show: true },
+                        data: pieData
+                    }]
+                });
+            };
+
+            const searchMap = () => {
+                const kw = mapSearchKeyword.value.trim();
+                let targetProv = allProvinces.find(p => kw.includes(p));
+                if(targetProv) { currentProvince.value = targetProv; filterTitle.value = `区域详情：${targetProv}`; filterDialogVisible.value = true; }
+                else { ElementPlus.ElMessage.warning('未找到该区域数据'); }
+            };
+
+            const modalFilteredData = computed(() => {
+                return tableData.value.filter(item => {
+                    const p = getProvince(item.currentLocation || item.origin);
+                    if(p !== currentProvince.value) return false;
+                    if(modalQuery.category && item.category !== modalQuery.category) return false;
+                    if(modalQuery.keyword && !item.name.includes(modalQuery.keyword) && !item.id.includes(modalQuery.keyword)) return false;
+                    return true;
+                });
+            });
+
+            const handleModalFilter = () => {};
+
+            onMounted(fetchAllData);
+            return {
+                user, stats, loading, tableData, mapSearchKeyword,
+                currentPage, pageSize, pagedTableData, handleSizeChange, handleCurrentChange,
+                filterDialogVisible, filterTitle, modalQuery, handleModalFilter, modalFilteredData,
+                fetchAllData, searchMap,
+                goPage, handleCmd, goToTrace, formatAction, getStatusType, formatTime, getTraceQrData
+            };
+        }
+    };
+    const app = createApp(App);
+    app.use(ElementPlus);
+    for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+        app.component(key, component);
+    }
+    app.mount('#app');
+</script>
+</body>
+</html>

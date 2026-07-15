@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>质量与检测管理 - 溯源系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css" />
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, sans-serif; background-color: #f0f2f5; color: #303133; }
+        #app { height: 100%; width: 100%; }
+        .layout-container { height: 100%; display: flex; }
+        .aside-menu { width: 240px; background: #fff; border-right: 1px solid #e6e6e6; display: flex; flex-direction: column; flex-shrink: 0; z-index: 10; box-shadow: 2px 0 8px rgba(0,0,0,0.05); }
+        .logo-box { height: 64px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #f0f0f0; font-size: 18px; font-weight: bold; color: #409EFF; }
+        .el-menu { border-right: none !important; width: 100%; }
+        .main-container { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+        .header-bar { height: 64px; background: #fff; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 4px rgba(0,21,41,0.08); flex-shrink: 0; }
+        .content-body { flex: 1; padding: 24px; overflow-y: auto; background-color: #f0f2f5; }
+        .page-card { background: #fff; padding: 24px; border-radius: 8px; border: 1px solid #ebeef5; margin-bottom: 24px; position: relative; }
+        .form-section-title { font-size: 14px; font-weight: bold; color: #409EFF; margin: 20px 0 15px; border-left: 4px solid #409EFF; padding-left: 10px; }
+
+        .upload-demo { border: 1px dashed #d9d9d9; border-radius: 6px; padding: 20px; text-align: center; cursor: pointer; transition: 0.3s; background: #fafafa; }
+        .upload-demo:hover { border-color: #409EFF; background: #f0f7ff; }
+
+        /* 电子印章 */
+        .stamp { position: absolute; top: 40px; right: 40px; width: 130px; height: 130px; border: 4px solid; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; transform: rotate(-25deg); opacity: 0; transition: all 0.5s; z-index: 10; pointer-events: none; }
+        .stamp.pass { color: #67C23A; border-color: #67C23A; }
+        .stamp.fail { color: #F56C6C; border-color: #F56C6C; }
+        .stamp.active { opacity: 0.8; transform: rotate(-25deg) scale(1.1); }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div class="layout-container">
+        <!-- 左侧导航 - 严格对齐图标标准 -->
+        <div class="aside-menu">
+            <div class="logo-box">🛡️ 溯源管理系统</div>
+            <el-menu default-active="quality" text-color="#606266" active-text-color="#1890ff">
+                <el-menu-item index="home" @click="go('dashboard.html')"><el-icon><Odometer /></el-icon><span>系统首页</span></el-menu-item>
+                <el-menu-item index="product" @click="go('product.html')"><el-icon><Box /></el-icon><span>产品与批次管理</span></el-menu-item>
+                <el-menu-item index="source" @click="go('source.html')"><el-icon><Grape /></el-icon><span>源头与生产管理</span></el-menu-item>
+                <el-menu-item index="logistics" @click="go('logistics.html')"><el-icon><Van /></el-icon><span>流转与仓储管理</span></el-menu-item>
+                <el-menu-item index="quality"><el-icon><Checked /></el-icon><span>质量与检测管理</span></el-menu-item>
+                <el-menu-item index="trace" @click="go('trace.html')"><el-icon><Search /></el-icon><span>溯源查询与展示</span></el-menu-item>
+                <el-menu-item index="stats" @click="go('stats.html')"><el-icon><Histogram /></el-icon><span>统计分析与报表</span></el-menu-item>
+                <el-menu-item index="warning" @click="go('warning.html')"><el-icon><Bell /></el-icon><span>异常与预警管理</span></el-menu-item>
+                <el-menu-item index="system" @click="go('system.html')"><el-icon><Setting /></el-icon><span>系统与权限管理</span></el-menu-item>
+            </el-menu>
+        </div>
+
+        <div class="main-container">
+            <div class="header-bar">
+                <div style="font-size: 18px; font-weight: 500;">质量与检测数字化管控</div>
+                <el-dropdown @command="handleCmd">
+                    <span style="cursor:pointer; display:flex; align-items:center;">
+                        <el-avatar size="small" style="background:#1890ff; margin-right:8px">{{ user.fullName[0] }}</el-avatar>
+                        {{ user.fullName }} <el-icon><ArrowDown /></el-icon>
+                    </span>
+                    <template #dropdown><el-dropdown-menu><el-dropdown-item command="logout">退出登录</el-dropdown-item></el-dropdown-menu></template>
+                </el-dropdown>
+            </div>
+
+            <div class="content-body">
+                <!-- 顶部功能区 -->
+                <div style="margin-bottom: 20px; display: flex; justify-content: flex-end; gap: 10px;">
+                    <el-button type="success" icon="Download" @click="downloadTemplate">下载Excel模板</el-button>
+                    <el-upload action="/api/v1/trace/quality/import" :show-file-list="false" :on-success="onImportSuccess">
+                        <el-button type="primary" icon="Upload">批量导入质检报告</el-button>
+                    </el-upload>
+                </div>
+
+                <!-- 录入面板 -->
+                <div class="page-card">
+                    <div class="stamp" :class="[form.checkResult === 'PASS' ? 'pass' : 'fail', { active: submitted }]">
+                        {{ form.checkResult === 'PASS' ? '检测合格' : '不合格' }}
+                    </div>
+
+                    <h3 style="margin:0 0 25px 0;"><el-icon><Edit /></el-icon> 质检档案存证录入</h3>
+
+                    <el-form :model="form" label-width="100px">
+                        <el-row :gutter="40">
+                            <el-col :span="12">
+                                <div class="form-section-title">📍 采样抽样信息</div>
+                                <el-form-item label="溯源 ID"><el-input v-model="form.productId" placeholder="请输入或扫描批次UUID"></el-input></el-form-item>
+                                <el-form-item label="采样位置"><el-input v-model="form.samplingLocation" placeholder="如：3号成品库"></el-input></el-form-item>
+                                <el-form-item label="执行标准">
+                                    <el-select v-model="form.standard" style="width:100%">
+                                        <el-option label="GB/T 5009.218 (农残监测)" value="GB/T 5009.218"></el-option>
+                                        <el-option label="NY/T 761 (蔬菜重金属)" value="NY/T 761"></el-option>
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="12">
+                                <div class="form-section-title">🧪 实验检测结论</div>
+                                <el-form-item label="检测项目"><el-input v-model="form.checkItem" placeholder="例如：铅含量检测"></el-input></el-form-item>
+                                <el-form-item label="实测数值"><el-input v-model="form.resultValue"><template #append>mg/kg</template></el-input></el-form-item>
+                                <el-form-item label="判定结论">
+                                    <el-radio-group v-model="form.checkResult">
+                                        <el-radio label="PASS" border>合格</el-radio>
+                                        <el-radio label="FAIL" border>不合格</el-radio>
+                                    </el-radio-group>
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+
+                        <div class="form-section-title">🖇️ 检测证据关联 (图片/文档)</div>
+                        <el-row :gutter="40">
+                            <el-col :span="12">
+                                <el-upload drag action="/api/v1/trace/quality/upload-attachment" :on-success="onUploadSuccess" :limit="1">
+                                    <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+                                    <div class="el-upload__text">拖拽或 <em>点击上传检测报告原件</em></div>
+                                </el-upload>
+                            </el-col>
+                            <el-col :span="12">
+                                <el-form-item label="检测机构"><el-input v-model="form.orgName"></el-input></el-form-item>
+                                <el-form-item label="操作员"><el-input v-model="form.inspector" disabled></el-input></el-form-item>
+                            </el-col>
+                        </el-row>
+
+                        <div style="text-align: center; margin-top: 20px;">
+                            <el-button type="primary" size="large" @click="submit" style="width: 250px;" :loading="loading">提交档案并存证上链</el-button>
+                        </div>
+                    </el-form>
+                </div>
+
+                <!-- 历史与审核列表 -->
+                <div class="page-card">
+                    <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h3 style="margin:0;"><el-icon><List /></el-icon> 质检记录追溯列表</h3>
+                        <el-radio-group v-model="filterStatus" size="small" @change="fetchHistory">
+                            <el-radio-button label="ALL">全部记录</el-radio-button>
+                            <el-radio-button label="PENDING">待审核</el-radio-button>
+                            <el-radio-button label="APPROVED">已生效</el-radio-button>
+                        </el-radio-group>
+                    </div>
+
+                    <el-table :data="historyList" border stripe style="width: 100%">
+                        <el-table-column prop="productId" label="产品ID" width="130" show-overflow-tooltip></el-table-column>
+                        <el-table-column prop="checkItem" label="检测项"></el-table-column>
+                        <el-table-column label="判定" width="90">
+                            <template #default="s">
+                                <el-tag :type="s.row.checkResult === 'PASS' ? 'success' : 'danger'">
+                                    {{ s.row.checkResult === 'PASS' ? '合格' : '不合格' }}
+                                </el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="status" label="流程状态" width="100">
+                            <template #default="s">
+                                <el-tag :type="s.row.status==='PENDING'?'warning':'info'" effect="plain">
+                                    {{ s.row.status==='PENDING'?'待审核':'已生效' }}
+                                </el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="checkTime" label="录入时间" width="180">
+                            <template #default="s">{{ s.row.checkTime ? s.row.checkTime.replace('T', ' ').substring(0,19) : '' }}</template>
+                        </el-table-column>
+                        <el-table-column label="操作" width="180" fixed="right">
+                            <template #default="s">
+                                <el-button v-if="s.row.status==='PENDING'" type="primary" link @click="audit(s.row)">审核</el-button>
+
+                                <!-- 【核心修改点】：根据是否有 attachment 动态切换颜色（蓝色 primary / 灰色 info） -->
+                                <el-button
+                                        :type="s.row.attachment ? 'primary' : 'info'"
+                                        link
+                                        @click="viewFile(s.row.attachment)"
+                                >
+                                    {{ s.row.attachment ? '查看报告' : '无附件' }}
+                                </el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/@element-plus/icons-vue"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref, reactive, onMounted } = Vue;
+    const App = {
+        setup() {
+            const user = JSON.parse(localStorage.getItem('user') || '{"fullName":"系统管理员"}');
+            const loading = ref(false);
+            const submitted = ref(false);
+            const filterStatus = ref('ALL');
+            const historyList = ref([]);
+
+            const form = reactive({
+                productId: '',
+                checkItem: '',
+                checkResult: 'PASS',
+                resultValue: '',
+                standard: 'GB/T 5009.218',
+                samplingLocation: '',
+                attachment: '',
+                orgName: '内部实验室',
+                inspector: user.fullName
+            });
+
+            const go = url => window.location.href = url;
+            const handleCmd = (c) => { if(c==='logout') { localStorage.clear(); go('login.html'); } };
+
+            const fetchHistory = async () => {
+                try {
+                    const res = await axios.get(`/api/v1/trace/quality/list?status=${filterStatus.value}`);
+                    historyList.value = res.data;
+                } catch(e) { console.error("获取列表失败"); }
+            };
+
+            const submit = async () => {
+                if(!form.productId || !form.checkItem) return ElementPlus.ElMessage.warning('请补充完整检测信息');
+                loading.value = true;
+                try {
+                    await axios.post(`/api/v1/trace/${form.productId}/quality`, form);
+                    submitted.value = true;
+                    ElementPlus.ElMessage.success('报告已存证上链，进入审核流');
+                    setTimeout(() => { submitted.value = false; fetchHistory(); }, 2000);
+                } catch(e) { ElementPlus.ElMessage.error('失败，请检查ID是否存在'); }
+                finally { loading.value = false; }
+            };
+
+            const audit = (row) => {
+                ElementPlus.ElMessageBox.confirm('确认核实该质检数据并准予持久化至溯源链？', '审核确认', {
+                    distinguishCancelAndClose: true,
+                    confirmButtonText: '通过审核',
+                    cancelButtonText: '驳回'
+                }).then(async () => {
+                    await axios.post(`/api/v1/trace/quality/${row.id}/audit?auditor=${user.fullName}&action=APPROVE`);
+                    ElementPlus.ElMessage.success('审核通过');
+                    fetchHistory();
+                }).catch(async (action) => {
+                    if (action === 'cancel') {
+                        await axios.post(`/api/v1/trace/quality/${row.id}/audit?auditor=${user.fullName}&action=REJECT`);
+                        ElementPlus.ElMessage.warning('记录已驳回');
+                        fetchHistory();
+                    }
+                });
+            };
+
+            const downloadTemplate = () => window.open('/api/v1/trace/quality/template');
+            const onImportSuccess = () => { ElementPlus.ElMessage.success('批量导入成功'); fetchHistory(); };
+
+            const onUploadSuccess = (res) => {
+                form.attachment = res.fileName;
+                ElementPlus.ElMessage.success('附件同步成功');
+            };
+
+            // 物理文件访问逻辑：处理 404 及 Office 文件预览限制
+            const viewFile = (fileName) => {
+                if (!fileName) {
+                    return ElementPlus.ElMessage({ message: '该质检条目未上传附件证明', type: 'info' });
+                }
+
+                const fileUrl = '/uploads/quality/' + fileName;
+                const ext = fileName.split('.').pop().toLowerCase();
+
+                if (['doc', 'docx', 'xlsx', 'xls'].includes(ext)) {
+                    const link = document.createElement('a');
+                    link.href = fileUrl;
+                    link.download = fileName;
+                    link.click();
+                    ElementPlus.ElMessage.success('Office报告已自动启动下载');
+                } else {
+                    window.open(fileUrl, '_blank');
+                }
+            };
+
+            onMounted(fetchHistory);
+
+            return { user, form, loading, submitted, filterStatus, historyList, submit, audit, downloadTemplate, onImportSuccess, onUploadSuccess, viewFile, go, handleCmd };
+        }
+    };
+    const app = createApp(App);
+    app.use(ElementPlus);
+    // 补全所有侧边栏图标库
+    for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+        app.component(key, component);
+    }
+    app.mount('#app');
+</script>
+</body>
+</html>

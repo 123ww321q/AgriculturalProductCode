@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>农产品录入</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css" />
+    <style>
+        .container { max-width: 800px; margin: 30px auto; }
+        .back-btn { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+<div id="app" class="container">
+    <el-button class="back-btn" @click="goBack" icon="ArrowLeft">返回工作台</el-button>
+
+    <el-card>
+        <template #header><h3>👨‍🌾 农产品上链录入</h3></template>
+        <el-form :model="form" label-width="100px">
+            <el-form-item label="产品名称">
+                <el-input v-model="form.name" placeholder="如：有机红富士"></el-input>
+            </el-form-item>
+            <el-form-item label="品类">
+                <el-select v-model="form.category"><el-option value="水果" label="水果"/><el-option value="蔬菜" label="蔬菜"/></el-select>
+            </el-form-item>
+            <el-form-item label="产地">
+                <el-input v-model="form.origin"></el-input>
+            </el-form-item>
+            <el-form-item label="操作员">
+                <el-input v-model="form.operator" disabled></el-input>
+            </el-form-item>
+            <el-form-item>
+                <el-button type="success" @click="submit" :loading="loading">立即上链</el-button>
+            </el-form-item>
+        </el-form>
+
+        <el-alert v-if="resultId" type="success" show-icon style="margin-top:20px" :closable="false">
+            <template #title>上链成功！溯源码: <b>{{ resultId }}</b></template>
+        </el-alert>
+    </el-card>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/@element-plus/icons-vue"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, reactive, ref } = Vue;
+    createApp({
+        setup() {
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
+            // 如果不是农场主，踢回登录
+            if (!user.username) window.location.href = 'login.html';
+
+            const form = reactive({ name: '', category: '水果', origin: '', operator: user.fullName || 'Unknown' });
+            const loading = ref(false);
+            const resultId = ref('');
+
+            const submit = async () => {
+                loading.value = true;
+                try {
+                    // 【修改点】相对路径
+                    const res = await axios.post('/api/v1/trace/create', form);
+                    resultId.value = res.data.id;
+                    ElementPlus.ElMessage.success('录入成功');
+                } catch(err) {
+                    ElementPlus.ElMessage.error('失败，请检查后端服务');
+                } finally { loading.value = false; }
+            };
+
+            const goBack = () => window.location.href = 'dashboard.html';
+            return { form, loading, resultId, submit, goBack };
+        }
+    }).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>

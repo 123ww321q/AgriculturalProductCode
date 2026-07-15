@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>溯源查询</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css" />
+    <style>
+        .container { max-width: 900px; margin: 40px auto; }
+        .hero { text-align: center; margin-bottom: 40px; }
+    </style>
+</head>
+<body>
+<div id="app" class="container">
+    <div class="hero">
+        <h1>🌱 农产品溯源公共查询</h1>
+        <p>基于区块链技术，让食品安全看得见</p>
+        <div style="margin-top:20px; display:flex; justify-content:center; gap:10px;">
+            <el-input v-model="searchId" style="width:300px" placeholder="输入溯源ID"></el-input>
+            <el-button type="primary" @click="search">查询</el-button>
+            <el-button @click="goLogin">去登录</el-button>
+        </div>
+    </div>
+
+    <div v-if="result">
+        <el-descriptions title="产品详情" border>
+            <el-descriptions-item label="名称">{{ result.productInfo.name }}</el-descriptions-item>
+            <el-descriptions-item label="品类">{{ result.productInfo.category }}</el-descriptions-item>
+            <el-descriptions-item label="产地">{{ result.productInfo.origin }}</el-descriptions-item>
+            <el-descriptions-item label="状态">{{ result.productInfo.status }}</el-descriptions-item>
+        </el-descriptions>
+
+        <h3 style="margin-top:30px">🔗 溯源时间轴</h3>
+        <el-timeline style="margin-top:20px">
+            <el-timeline-item v-for="(item, i) in result.traceabilityChain" :key="i" :timestamp="item.recordTime" placement="top">
+                <el-card>
+                    <h4>{{ item.action }}</h4>
+                    <p>操作人: {{ item.operator }} | 地点: {{ item.location }}</p>
+                    <p>备注: {{ item.note }}</p>
+                </el-card>
+            </el-timeline-item>
+        </el-timeline>
+    </div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref } = Vue;
+    createApp({
+        setup() {
+            const searchId = ref('');
+            const result = ref(null);
+
+            const search = async () => {
+                if(!searchId.value) return;
+                try {
+                    // 【修改点】相对路径
+                    const res = await axios.get(`/api/v1/trace/${searchId.value}`);
+                    result.value = res.data;
+                } catch(err) {
+                    ElementPlus.ElMessage.error('未查询到信息');
+                }
+            };
+            const goLogin = () => window.location.href = 'login.html';
+            return { searchId, result, search, goLogin };
+        }
+    }).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>

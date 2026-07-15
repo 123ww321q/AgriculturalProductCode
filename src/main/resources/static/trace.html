@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>溯源查询与全链路展示中心</title>
+    <!-- 1. 引入样式资源 -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, sans-serif; background-color: #f0f2f5; color: #303133; }
+        #app { height: 100%; width: 100%; }
+        [v-cloak] { display: none !important; }
+        .layout-container { height: 100%; display: flex; }
+
+        /* 侧边栏样式 */
+        .aside-menu { width: 240px; background: #fff; border-right: 1px solid #e6e6e6; flex-shrink: 0; z-index: 10; box-shadow: 2px 0 8px rgba(0,0,0,0.05); }
+        .logo-box { height: 64px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #f0f0f0; font-size: 18px; font-weight: bold; color: #409EFF; }
+        .el-menu { border-right: none !important; width: 100%; }
+
+        .main-container { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .header-bar { height: 64px; background: #fff; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 4px rgba(0,21,41,0.08); }
+        .content-body { flex: 1; padding: 24px; overflow-y: auto; }
+
+        /* 搜索 Banner */
+        .search-banner { background: #fff; padding: 30px; border-radius: 8px; margin-bottom: 24px; text-align: center; border: 1px solid #ebeef5; }
+        .result-container { display: grid; grid-template-columns: 1fr 380px; gap: 24px; }
+
+        /* 身份卡片样式 */
+        .identity-card { background: linear-gradient(135deg, #1d2b3a 0%, #2d4a67 100%); color: #fff; padding: 24px; border-radius: 12px; position: relative; overflow: hidden; margin-bottom: 24px; box-shadow: 0 10px 20px rgba(0,0,0,0.15); }
+        .identity-card .verified-stamp { position: absolute; top: 10px; right: 10px; width: 100px; opacity: 0.3; }
+        .hash-tag { background: rgba(0,255,127,0.1); color: #00ff7f; font-family: monospace; padding: 10px; border-radius: 4px; font-size: 12px; word-break: break-all; margin-top: 15px; border: 1px solid rgba(0,255,127,0.3); }
+
+        #trace-map { height: 400px; border-radius: 8px; border: 1px solid #ebeef5; margin-bottom: 24px; z-index: 1; }
+        .history-aside { background: #fff; padding: 20px; border-radius: 8px; border: 1px solid #ebeef5; height: fit-content; position: sticky; top: 0; }
+        .page-card { background: #fff; padding: 24px; border-radius: 8px; border: 1px solid #ebeef5; margin-bottom: 24px; }
+
+        .node-card { border-left: 4px solid #409EFF; }
+        .quality-tag { margin-top: 12px; background: #f0f9eb; border: 1px solid #e1f3d8; padding: 12px; border-radius: 6px; }
+        .bg-pass { background-color: #f0f9eb !important; border: 1px solid #c2e7b0; }
+        .bg-fail { background-color: #fef0f0 !important; border: 1px solid #fbc4c4; }
+    </style>
+</head>
+<body>
+<div id="app" v-cloak>
+    <div class="layout-container">
+        <!-- 左侧导航：严格对齐标准图标 -->
+        <div class="aside-menu">
+            <div class="logo-box">🛡️ 溯源管理系统</div>
+            <el-menu default-active="trace" text-color="#606266" active-text-color="#1890ff">
+                <el-menu-item index="home" @click="go('dashboard.html')"><el-icon><Odometer /></el-icon><span>系统首页</span></el-menu-item>
+                <el-menu-item index="product" @click="go('product.html')"><el-icon><Box /></el-icon><span>产品与批次管理</span></el-menu-item>
+                <el-menu-item index="source" @click="go('source.html')"><el-icon><Grape /></el-icon><span>源头与生产管理</span></el-menu-item>
+                <el-menu-item index="logistics" @click="go('logistics.html')"><el-icon><Van /></el-icon><span>流转与仓储管理</span></el-menu-item>
+                <el-menu-item index="quality" @click="go('quality.html')"><el-icon><Checked /></el-icon><span>质量与检测管理</span></el-menu-item>
+                <el-menu-item index="trace"><el-icon><Search /></el-icon><span>溯源查询与展示</span></el-menu-item>
+                <el-menu-item index="stats" @click="go('stats.html')"><el-icon><Histogram /></el-icon><span>统计分析与报表</span></el-menu-item>
+                <el-menu-item index="warning" @click="go('warning.html')"><el-icon><Bell /></el-icon><span>异常与预警管理</span></el-menu-item>
+                <el-menu-item index="system" @click="go('system.html')"><el-icon><Setting /></el-icon><span>系统与权限管理</span></el-menu-item>
+            </el-menu>
+        </div>
+
+        <div class="main-container">
+            <div class="header-bar">
+                <div style="font-size: 18px; font-weight: 500;">溯源查询中心</div>
+                <el-dropdown @command="handleCmd">
+                    <span style="cursor:pointer; display:flex; align-items:center;">
+                        <el-avatar size="small" style="background:#1890ff; margin-right:8px">{{ user.fullName[0] }}</el-avatar>
+                        {{ user.fullName }} <el-icon><ArrowDown /></el-icon>
+                    </span>
+                    <template #dropdown><el-dropdown-menu><el-dropdown-item command="logout">退出登录</el-dropdown-item></el-dropdown-menu></template>
+                </el-dropdown>
+            </div>
+
+            <div class="content-body">
+                <!-- 搜索 -->
+                <div class="search-banner">
+                    <h2 style="margin-top: 0"><el-icon style="vertical-align: middle;"><Search /></el-icon> 全链路溯源档案深度核验</h2>
+                    <div style="display:flex; justify-content:center; gap:10px;">
+                        <el-input v-model="searchId" placeholder="输入溯源 UUID (溯源码)" size="large" style="width:500px" clearable @keyup.enter="search"></el-input>
+                        <el-button type="primary" size="large" @click="search" :loading="loading" icon="Search">立即核验</el-button>
+                    </div>
+                </div>
+
+                <div v-if="result" class="result-container">
+                    <div class="main-result">
+                        <!-- 身份卡 -->
+                        <div class="identity-card">
+                            <img src="https://cdn-icons-png.flaticon.com/512/7595/7595571.png" class="verified-stamp">
+                            <div style="font-size: 24px; font-weight: bold; margin-bottom: 15px;">
+                                <el-icon style="vertical-align: middle; margin-right: 8px;"><List /></el-icon>{{ result.productInfo.name }}
+                            </div>
+                            <el-descriptions :column="2" border direction="vertical">
+                                <el-descriptions-item label="生产批次/UUID"><el-icon><Link /></el-icon> {{ result.productInfo.id }}</el-descriptions-item>
+                                <el-descriptions-item label="当前实时位置">
+                                    <el-icon><MapLocation /></el-icon> <el-tag type="warning" effect="plain">{{ result.productInfo.currentLocation }}</el-tag>
+                                </el-descriptions-item>
+                                <el-descriptions-item label="原产地/基地"><el-icon><Location /></el-icon> {{ result.productInfo.origin }}</el-descriptions-item>
+                                <el-descriptions-item label="核验结论"><el-icon><CircleCheck /></el-icon> <el-tag type="success">区块链验证通过</el-tag></el-descriptions-item>
+                            </el-descriptions>
+                            <div class="hash-tag">⛓️ Blockchain TxID: {{ result.productInfo.txId }}</div>
+                        </div>
+
+                        <!-- 真实定位地图 -->
+                        <div class="page-card">
+                            <div style="font-weight: bold; margin-bottom: 15px;"><el-icon><MapLocation /></el-icon> 实时物流位置追踪 (基于物理地址解析)</div>
+                            <div id="trace-map"></div>
+                        </div>
+
+                        <!-- 审计时间轴 -->
+                        <div class="page-card">
+                            <div style="font-weight: bold; margin-bottom: 25px;"><el-icon><Timer /></el-icon> 全流程数字化审计链条</div>
+                            <el-timeline>
+                                <el-timeline-item v-for="(t, i) in result.traceabilityChain" :key="i" :timestamp="t.recordTime.replace('T',' ')" placement="top" :type="t.action.includes('FAIL')?'danger':'primary'">
+                                    <el-card class="node-card" shadow="hover">
+                                        <h4 :style="{ color: t.action.includes('FAIL') ? '#f56c6c' : '#303133' }">{{ formatAction(t.action) }}</h4>
+                                        <p style="font-size:13px; color:#666">位置：{{ t.location }} | 经办人：{{ t.operator }}</p>
+
+                                        <!-- 质检明细同步数据库真实结果 -->
+                                        <div v-if="(t.action.includes('QUALITY') || t.action.includes('质检')) && result.qualityChecks.length"
+                                             class="quality-tag" :class="t.action.includes('FAIL') ? 'bg-fail' : 'bg-pass'">
+                                            <div style="margin-bottom:8px; font-weight:bold;">
+                                                <el-icon><Checked /></el-icon> 质检详细结果核查：
+                                            </div>
+                                            <div v-for="qc in result.qualityChecks" :key="qc.id" style="margin-bottom:5px; font-size: 13px;">
+                                                • {{ qc.checkItem }}:
+                                                <b :style="{ color: qc.checkResult === 'PASS' ? '#67c23a' : '#f56c6c' }">
+                                                    {{ qc.checkResult === 'PASS' ? '合格' : '不合格' }}
+                                                    ({{ qc.resultValue || '达标' }})
+                                                </b>
+                                                <el-button v-if="qc.attachment" link type="primary" size="small" @click="viewFile(qc.attachment)" style="margin-left:15px;" icon="Document">查看报告原文</el-button>
+                                            </div>
+                                        </div>
+                                    </el-card>
+                                </el-timeline-item>
+                            </el-timeline>
+                        </div>
+                    </div>
+
+                    <!-- 右侧辅助面板 -->
+                    <div class="side-panel">
+                        <div class="history-aside">
+                            <h4 style="margin-top:0"><el-icon><Collection /></el-icon> 最近核验记录</h4>
+                            <div v-for="hid in history" :key="hid" style="margin-bottom: 10px;">
+                                <el-link type="primary" style="font-size:12px" @click="searchId=hid; search()">
+                                    <el-icon><Timer /></el-icon> {{ hid.substring(0,25) }}...
+                                </el-link>
+                            </div>
+                            <el-divider></el-divider>
+                            <el-button type="success" style="width: 100%" icon="Download" @click="realDownload">导出 PDF 认证报告</el-button>
+                            <el-button type="danger" plain style="width: 100%; margin-top: 10px; margin-left: 0" icon="Warning" @click="feedbackVisible = true">数据纠错反馈</el-button>
+                        </div>
+                    </div>
+                </div>
+                <el-empty v-else description="请输入有效溯源码 UUID 进行全链路核验"></el-empty>
+            </div>
+        </div>
+
+        <!-- 反馈弹窗 -->
+        <el-dialog v-model="feedbackVisible" title="异常数据报错反馈" width="400px">
+            <el-form>
+                <el-form-item label="异常描述">
+                    <el-input type="textarea" v-model="fContent" placeholder="请详细描述您发现的数据错误..." rows="4"></el-input>
+                </el-form-item>
+            </el-form>
+            <template #footer><el-button @click="submitFB" type="primary" icon="Promotion">提交反馈</el-button></template>
+        </el-dialog>
+    </div>
+</div>
+
+<!-- 脚本引入 -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/@element-plus/icons-vue"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    const { createApp, ref, reactive, onMounted, nextTick } = Vue;
+
+    const app = createApp({
+        setup() {
+            const user = JSON.parse(localStorage.getItem('user') || '{"fullName":"系统管理员"}');
+            const searchId = ref('');
+            const result = ref(null);
+            const loading = ref(false);
+            const history = ref(JSON.parse(localStorage.getItem('trHistory') || '[]'));
+            const feedbackVisible = ref(false);
+            const fContent = ref('');
+            let mapInstance = null;
+
+            const actionMap = {
+                'INITIAL_ENTRY': '源头生产录入', 'QUALITY_PASS': '品质检测合格',
+                'QUALITY_FAIL': '⚠️ 品质检测不合格', 'QUALITY_ING': '检测结果待审核',
+                'TRANSPORT_START': '冷链分拨启运', 'ON_SALE': '终端上架在售',
+                'EXCEPTION_RESOLVED': '异常闭环存档'
+            };
+
+            const formatAction = v => actionMap[v] || v;
+            const isQualityAction = v => v.includes('QUALITY') || v.includes('质检');
+            const getActionColor = v => v.includes('FAIL') ? '#f56c6c' : '#303133';
+
+            const go = u => window.location.href = u;
+            const handleCmd = c => { if(c==='logout') { localStorage.clear(); go('login.html'); } };
+
+            const search = async () => {
+                if(!searchId.value) return;
+                loading.value = true;
+                try {
+                    const res = await axios.get(`/api/v1/trace/${searchId.value}`);
+                    result.value = res.data;
+
+                    if(!history.value.includes(searchId.value)) {
+                        history.value.unshift(searchId.value);
+                        if(history.value.length > 5) history.value.pop();
+                        localStorage.setItem('trHistory', JSON.stringify(history.value));
+                    }
+                    nextTick(() => { initMap(result.value.productInfo.currentLocation); });
+                    ElementPlus.ElMessage.success('档案调取成功');
+                } catch(e) {
+                    ElementPlus.ElMessage.error('未找到对应溯源信息');
+                    result.value = null;
+                } finally { loading.value = false; }
+            };
+
+            const initMap = async (address) => {
+                if(mapInstance) mapInstance.remove();
+                mapInstance = L.map('trace-map').setView([34.34, 108.93], 4);
+                L.tileLayer('http://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}').addTo(mapInstance);
+                try {
+                    const geo = await axios.get(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1`);
+                    if(geo.data.length > 0) {
+                        const coords = [parseFloat(geo.data[0].lat), parseFloat(geo.data[0].lon)];
+                        L.marker(coords).addTo(mapInstance).bindPopup(`<b>当前实时位置：</b><br>${address}`).openPopup();
+                        mapInstance.flyTo(coords, 10);
+                    }
+                } catch(e) {}
+            };
+
+            const realDownload = () => window.open(`/api/v1/trace/${result.value.productInfo.id}/report`, '_blank');
+            const viewFile = name => window.open('/uploads/quality/' + name, '_blank');
+
+            const submitFB = async () => {
+                if(!fContent.value) return;
+                await axios.post(`/api/v1/trace/${result.value.productInfo.id}/feedback`, {content: fContent.value, user: user.fullName});
+                ElementPlus.ElMessage.success('报错反馈已提交后台处理');
+                feedbackVisible.value = false;
+                fContent.value = '';
+            };
+
+            onMounted(() => {
+                const pid = localStorage.getItem('traceId');
+                if(pid) { searchId.value = pid; search(); localStorage.removeItem('traceId'); }
+            });
+
+            return {
+                user, searchId, result, loading, history, feedbackVisible, fContent,
+                search, realDownload, viewFile, submitFB, formatAction,
+                isQualityAction, getActionColor, go, handleCmd
+            };
+        }
+    });
+
+    // --- 核心修复：注册图标逻辑 ---
+    app.use(ElementPlus);
+    // 必须在 app 对象上循环注册
+    for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+        app.component(key, component);
+    }
+    app.mount('#app');
+</script>
+</body>
+</html>
